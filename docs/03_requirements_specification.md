@@ -107,33 +107,53 @@ Acceptance criterion: If any required sale or stock update fails, all changes as
 
 ### 3.3 CSV Data Import
 
-**FR-009 — Import CSV Sales Records**
+**FR-009 — Import and Preview CSV Sales Records**
 
-The system shall support importing sales records from a defined CSV template.
+The system shall allow users to upload structured sales CSV files, validate their contents, and preview proposed processing results before committing data.
 
-Acceptance criterion: A correctly formatted CSV file can be read and validated.
+Acceptance criterion: A user can view accepted candidates, invalid transactions, and duplicates before confirming an import.
 
-**FR-010 — Detect Invalid Import Records**
+**FR-010 — Transaction-Level Validation**
 
-The system shall identify missing required fields, invalid values, unknown products, and duplicate transaction identifiers.
+The system shall validate every line item belonging to an imported sale, including required fields, product references, quantities, prices, stock availability where applicable, and transaction identifiers.
 
-Acceptance criterion: Invalid records are reported with sufficient detail for correction.
+Acceptance criterion: A transaction containing an invalid line item is rejected in full with a clear reason. No portion of that transaction is saved.
 
-**FR-011 — Prevent Duplicate Imports**
+**FR-011 — Partial Batch Acceptance and Atomic Processing**
 
-The system shall prevent previously imported transactions from being inserted or applied again.
+The system shall allow a CSV batch to contain both accepted and rejected transactions. Each accepted transaction shall be processed atomically, including any corresponding inventory changes.
 
-Acceptance criterion: Importing the same transaction twice does not create duplicate sales or repeated inventory deductions.
+Acceptance criterion: Valid transactions are saved, invalid transactions are rejected in full, and failures do not leave partial sale or inventory records.
 
-**FR-012 — Distinguish Historical and Operational Imports**
+**FR-012 — Duplicate Import Protection**
 
-The system shall distinguish historical sales imports from new operational sales.
+The system shall identify previously accepted transaction identifiers and avoid processing them again.
 
-Historical imports shall not automatically reduce the current inventory balance.
+Acceptance criterion: Re-importing a previously accepted sale creates no duplicate record and causes no additional stock deduction.
 
-Acceptance criterion: An accepted historical sales import becomes available for reporting without changing current stock quantities.
+**FR-023 — Historical and Operational Import Separation**
 
-The processing policy for partially valid files, repeated line items, and operational imports remains subject to requirements review.
+The system shall distinguish historical sales imports from new operational sales imports.
+
+Acceptance criterion: Historical imports support reporting without deducting current stock. Accepted operational imports apply stock deductions according to the approved sales rules.
+
+**FR-024 — CSV Import Results and Error Reporting**
+
+The system shall provide a post-import summary of accepted, rejected, and duplicate-skipped transactions, with reasons for rejections.
+
+Acceptance criterion: The user can identify which transactions were processed and which require correction or investigation.
+
+**FR-025 — Import Confirmation**
+
+The system shall require user confirmation after the validation preview and before committing accepted transactions.
+
+Acceptance criterion: Closing or cancelling the preview without confirmation does not create sales or inventory changes.
+
+**Approved Decision DD-003:** CSV imports use transaction-level validation and partial batch acceptance. Each accepted transaction is atomic; duplicate processing is prevented; historical imports are separated from operational imports; and the system reports rejected transactions with reasons.
+
+**Implementation design pending:** The precise CSV template, ordering of stock-sensitive transactions, and handling of concurrent inventory updates will be specified during detailed requirements and architecture review.
+
+
 
 ### 3.4 Inventory Management
 
@@ -213,13 +233,13 @@ Accepted new operational sales reduce recorded inventory.
 
 A sale and all corresponding stock changes must succeed or fail together.
 
-**BR-004 — Duplicate Protection (Proposed)**
+**BR-004 — Duplicate Protection (Approved under DD-003)**
 
-Importing or submitting a previously accepted transaction must not repeat its financial or stock effects.
+Previously accepted sales shall not be processed again. Duplicate submissions must not create additional sales or inventory movements.
 
-**BR-005 — Historical Import Separation (Proposed)**
+**BR-005 — Historical Import Separation (Approved under DD-003)**
 
-Historical sales imports must not reduce current inventory balances.
+Historical sales imports shall not automatically deduct current inventory balances.
 
 **BR-006 — Quantity and Price Validation (Proposed)**
 
@@ -232,6 +252,11 @@ Products at or below the configured reorder threshold must be flagged for manage
 **BR-008 — Inventory Adjustment Traceability (Proposed)**
 
 Inventory adjustments must record the reason and supporting movement details.
+
+**BR-009 — Partial Batch Acceptance (Approved under DD-003)**
+
+The system shall process valid complete transactions from a CSV batch while rejecting invalid transactions in full. Accepted operational transactions and associated stock updates must be committed atomically. Rejected transactions must produce understandable reasons.
+
 
 ## 5. Non-Functional Requirements
 
