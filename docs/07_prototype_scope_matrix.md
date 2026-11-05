@@ -5,8 +5,8 @@
 **Project Type:** Type 2 — Business Software Application Development  
 **Business Case:** Community General Store (Hypothetical)  
 **Project Lead:** Frank Ddumba  
-**Date:** October 27, 2026  
-**Status:** Proposed Prototype Scope — Pending Baseline Review
+**Date:** November 05, 2026  
+**Status:**Approved — BUS 510 Prototype Scope Baseline v0.1
 
 ## 1. Purpose
 
