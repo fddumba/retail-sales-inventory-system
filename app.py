@@ -1,0 +1,269 @@
+
+import streamlit as st
+import sqlite3
+from services.product_service import register_product, list_products
+from services.inventory_service import record_opening_stock, record_stock_receipt
+from services.sales_service import record_sale
+
+# Configure the application.
+st.set_page_config(
+    page_title="Retail Sales & Inventory System",
+    page_icon="🛒",
+    layout="wide",
+)
+
+# Application navigation.
+st.sidebar.title("Community General Store")
+
+menu = st.sidebar.radio(
+    "Navigation",
+    [
+        "Dashboard",
+        "Products",
+        "Sales",
+        "Inventory",
+        "CSV Import",
+        "Reports",
+    ],
+)
+
+# Display the selected page.
+if menu == "Dashboard":
+    st.title("Retail Sales & Inventory Dashboard")
+    st.info("Dashboard functionality is coming soon.")
+
+
+elif menu == "Products":
+    st.title("Product Management")
+
+    st.subheader("Register New Product")
+
+    with st.form("product_registration"):
+        sku = st.text_input("SKU (Product Code)")
+        product_name = st.text_input("Product Name")
+        category = st.text_input("Category")
+        price = st.number_input(
+            "Selling Price",
+            min_value=0.0,
+            value=0.0,
+            step=0.01,
+            format="%.2f",
+        )
+        threshold = st.number_input(
+            "Reorder Threshold",
+            min_value=0,
+            value=5,
+            step=1,
+        )
+
+        submitted = st.form_submit_button("Register Product")
+
+    if submitted:
+        try:
+            product_id = register_product(
+                sku=sku,
+                product_name=product_name,
+                selling_price_cents=int(round(price * 100)),
+                category=category,
+                reorder_threshold=int(threshold),
+            )
+            st.success(f"Product registered! ID: {product_id}")
+        except (ValueError, sqlite3.IntegrityError) as error:
+            st.error(str(error))
+
+    st.divider()
+    st.subheader("Product Catalog")
+
+    products = list_products()
+
+    if products:
+        st.dataframe(
+            products,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("No products have been registered yet.")
+
+
+
+elif menu == "Sales":
+    st.title("Sales Management")
+    st.subheader("Record Customer Sale")
+
+    products = [
+        p for p in list_products()
+        if p["is_active"] == 1
+    ]
+
+    if not products:
+        st.warning("Register an active product before recording sales.")
+    else:
+        with st.form("sales_form"):
+            sale_reference = st.text_input(
+                "Sale Reference",
+                placeholder="Example: SALE-001",
+            )
+
+            st.write("Select products and enter the quantities to sell.")
+
+            quantities = {}
+
+            for product in products:
+                product_id = product["product_id"]
+                quantity_on_hand = product["quantity_on_hand"]
+                price = product["selling_price_cents"] / 100
+
+                quantities[product_id] = st.number_input(
+                    (
+                        f"{product['product_name']} "
+                        f"({product['sku']}) — "
+                        f"${price:.2f} each — "
+                        f"{quantity_on_hand} available"
+                    ),
+                    min_value=0,
+                    value=0,
+                    step=1,
+                    key=f"sale_quantity_{product_id}",
+                )
+
+            submitted = st.form_submit_button("Record Sale")
+
+        if submitted:
+            items = [
+                {
+                    "product_id": product_id,
+                    "quantity": int(quantity),
+                }
+                for product_id, quantity in quantities.items()
+                if quantity > 0
+            ]
+
+            try:
+                sale_id = record_sale(
+                    sale_reference=sale_reference,
+                    items=items,
+                )
+                st.success(f"Sale recorded successfully! ID: {sale_id}")
+
+            except (ValueError, sqlite3.IntegrityError) as error:
+                st.error(str(error))
+
+    st.divider()
+    st.subheader("Current Stock Balances")
+
+    st.dataframe(
+        list_products(),
+        width="stretch",
+        hide_index=True,
+    )
+
+
+
+elif menu == "Inventory":
+    st.title("Inventory Management")
+
+    products = list_products()
+
+    if not products:
+        st.warning("Register products before recording inventory.")
+
+    else:
+        product_options = {
+            f"{p['product_name']} ({p['sku']})": p["product_id"]
+            for p in products
+        }
+
+        st.subheader("Record Opening Stock")
+
+        with st.form("opening_stock_form"):
+            selected_product = st.selectbox(
+                "Product",
+                options=list(product_options),
+            )
+
+            opening_quantity = st.number_input(
+                "Opening Quantity",
+                min_value=1,
+                value=1,
+                step=1,
+            )
+
+            opening_submitted = st.form_submit_button(
+                "Record Opening Stock"
+            )
+
+        if opening_submitted:
+            try:
+                product_id = product_options[selected_product]
+
+                record_opening_stock(
+                    product_id=product_id,
+                    quantity=int(opening_quantity),
+                )
+
+                st.success("Opening stock recorded successfully!")
+
+            except (ValueError, sqlite3.IntegrityError) as error:
+                st.error(str(error))
+
+        st.divider()
+        st.subheader("Record Stock Receipt")
+
+        with st.form("stock_receipt_form"):
+            receipt_product = st.selectbox(
+                "Product",
+                options=list(product_options),
+            )
+
+            receipt_quantity = st.number_input(
+                "Received Quantity",
+                min_value=1,
+                value=1,
+                step=1,
+            )
+
+            receipt_note = st.text_input(
+                "Receipt Note",
+                placeholder="Example: Supplier delivery",
+            )
+
+            receipt_submitted = st.form_submit_button(
+                "Record Stock Receipt"
+            )
+
+        if receipt_submitted:
+            try:
+                product_id = product_options[receipt_product]
+
+                new_quantity = record_stock_receipt(
+                    product_id=product_id,
+                    quantity=int(receipt_quantity),
+                    note=receipt_note,
+                )
+
+                st.success(
+                    f"Stock receipt recorded! "
+                    f"New stock balance: {new_quantity}"
+                )
+
+            except (ValueError, sqlite3.IntegrityError) as error:
+                st.error(str(error))
+
+        st.divider()
+        st.subheader("Current Inventory")
+
+        st.dataframe(
+            list_products(),
+            width="stretch",
+            hide_index=True,
+        )
+
+
+elif menu == "CSV Import":
+    st.title("Sales CSV Import")
+    st.info("CSV import functionality is planned.")
+
+elif menu == "Reports":
+    st.title("Operational Reports")
+    st.info("Sales and inventory reports are planned.")
