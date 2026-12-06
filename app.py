@@ -4,7 +4,13 @@ import sqlite3
 from services.product_service import register_product, list_products
 from services.inventory_service import record_opening_stock, record_stock_receipt
 from services.sales_service import record_sale
-from services.reporting_service import get_dashboard_summary, get_low_stock_products
+from services.reporting_service import (
+    get_dashboard_summary,
+    get_low_stock_products,
+    get_sales_report,
+    get_sales_detail_report,
+    get_inventory_report,
+)
 
 # Configure the application.
 st.set_page_config(
@@ -328,6 +334,91 @@ elif menu == "CSV Import":
     st.title("Sales CSV Import")
     st.info("CSV import functionality is planned.")
 
+
 elif menu == "Reports":
     st.title("Operational Reports")
-    st.info("Sales and inventory reports are planned.")
+
+    report = st.selectbox(
+        "Select Report",
+        [
+            "Sales Transactions",
+            "Detailed Sales",
+            "Current Inventory",
+        ],
+    )
+
+    if report == "Sales Transactions":
+        st.subheader("Sales Transaction Report")
+
+        sales = get_sales_report()
+
+        if sales:
+            for sale in sales:
+                sale["total_amount"] = (
+                    sale["total_amount_cents"] / 100
+                )
+
+            st.dataframe(
+                [
+                    {
+                        "Sale Reference": sale["sale_reference"],
+                        "Date/Time": sale["sale_datetime"],
+                        "Status": sale["status"],
+                        "Total ($)": sale["total_amount"],
+                    }
+                    for sale in sales
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.info("No sales transactions recorded.")
+
+    elif report == "Detailed Sales":
+        st.subheader("Detailed Sales Report")
+
+        details = get_sales_detail_report()
+
+        if details:
+            st.dataframe(
+                [
+                    {
+                        "Sale Reference": item["sale_reference"],
+                        "Date/Time": item["sale_datetime"],
+                        "Product": item["product_name"],
+                        "SKU": item["sku"],
+                        "Quantity": item["quantity"],
+                        "Unit Price ($)": item["unit_price_cents"] / 100,
+                        "Line Total ($)": item["line_total_cents"] / 100,
+                    }
+                    for item in details
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.info("No sales details available.")
+
+    elif report == "Current Inventory":
+        st.subheader("Current Inventory Report")
+
+        inventory = get_inventory_report()
+
+        if inventory:
+            st.dataframe(
+                [
+                    {
+                        "SKU": item["sku"],
+                        "Product": item["product_name"],
+                        "Category": item["category"],
+                        "Quantity Available": item["quantity_on_hand"],
+                        "Reorder Threshold": item["reorder_threshold"],
+                        "Stock Status": item["stock_status"],
+                    }
+                    for item in inventory
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.info("No inventory records available.")
