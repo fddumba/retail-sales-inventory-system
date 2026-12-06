@@ -4,6 +4,7 @@ import sqlite3
 from services.product_service import register_product, list_products
 from services.inventory_service import record_opening_stock, record_stock_receipt
 from services.sales_service import record_sale
+from services.reporting_service import get_dashboard_summary, get_low_stock_products
 
 # Configure the application.
 st.set_page_config(
@@ -28,10 +29,73 @@ menu = st.sidebar.radio(
 )
 
 # Display the selected page.
-if menu == "Dashboard":
-    st.title("Retail Sales & Inventory Dashboard")
-    st.info("Dashboard functionality is coming soon.")
 
+if menu == "Dashboard":
+
+    st.title("Retail Sales & Inventory Dashboard")
+
+    summary = get_dashboard_summary()
+    low_stock = get_low_stock_products()
+
+    st.subheader("Business Performance")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "Sales Revenue",
+            f"${summary['total_revenue_cents'] / 100:,.2f}",
+        )
+
+    with col2:
+        st.metric(
+            "Completed Sales",
+            summary["total_sales"],
+        )
+
+    with col3:
+        st.metric(
+            "Units Sold",
+            summary["total_units_sold"],
+        )
+
+    st.divider()
+    st.subheader("Inventory Overview")
+
+    col4, col5, col6 = st.columns(3)
+
+    with col4:
+        st.metric(
+            "Active Products",
+            summary["total_products"],
+        )
+
+    with col5:
+        st.metric(
+            "Stock Units Available",
+            summary["total_stock_units"],
+        )
+
+    with col6:
+        st.metric(
+            "Low-stock Products",
+            summary["low_stock_products"],
+        )
+
+    st.divider()
+    st.subheader("Low-stock Alerts")
+
+    if low_stock:
+        st.warning(
+            f"{len(low_stock)} product(s) require stock attention."
+        )
+        st.dataframe(
+            low_stock,
+            width="stretch",
+            hide_index=True,
+        )
+    else:
+        st.success("No products are currently below their reorder thresholds.")
 
 elif menu == "Products":
     st.title("Product Management")
