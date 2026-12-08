@@ -1,4 +1,8 @@
 
+from services.import_service import (
+    preview_csv_import,
+    import_operational_sales,
+)
 import streamlit as st
 import sqlite3
 from services.product_service import register_product, list_products
@@ -330,9 +334,111 @@ elif menu == "Inventory":
         )
 
 
+
 elif menu == "CSV Import":
+
     st.title("Sales CSV Import")
-    st.info("CSV import functionality is planned.")
+
+    st.write(
+        "Upload operational sales transactions, "
+        "review validation results, and confirm import."
+    )
+
+    uploaded_file = st.file_uploader(
+        "Select Sales CSV File",
+        type=["csv"],
+    )
+
+    if uploaded_file is not None:
+
+        try:
+            csv_text = uploaded_file.getvalue().decode("utf-8-sig")
+
+            preview = preview_csv_import(csv_text)
+
+            st.subheader("Import Preview")
+
+            col1, col2 = st.columns(2)
+
+            col1.metric(
+                "Valid Transactions",
+                preview["valid_count"],
+            )
+
+            col2.metric(
+                "Rejected Transactions",
+                preview["rejected_count"],
+            )
+
+            if preview["valid"]:
+                st.write("Transactions Ready for Import")
+
+                st.dataframe(
+                    [
+                        {
+                            "Sale Reference": item["sale_reference"],
+                            "Date/Time": item["sale_datetime"],
+                            "Number of Products": len(item["items"]),
+                        }
+                        for item in preview["valid"]
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+            if preview["rejected"]:
+                st.warning("Some transactions cannot be imported.")
+
+                st.dataframe(
+                    [
+                        {
+                            "Sale Reference": item["sale_reference"],
+                            "Reason": item["reason"],
+                        }
+                        for item in preview["rejected"]
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+            st.divider()
+
+            st.warning(
+                "Confirming the import will record accepted sales "
+                "and deduct inventory quantities."
+            )
+
+            confirm = st.checkbox(
+                "I have reviewed the transactions and authorize import."
+            )
+
+            if st.button(
+                "Confirm Sales Import",
+                disabled=not confirm or preview["valid_count"] == 0,
+            ):
+
+                results = import_operational_sales(
+                    csv_text,
+                    confirmed=True,
+                )
+
+                st.success("Import processing completed.")
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Accepted", results["accepted_count"])
+                col2.metric("Rejected", results["rejected_count"])
+                col3.metric("Skipped", results["skipped_count"])
+
+                if results["rejected"]:
+                    st.dataframe(results["rejected"])
+
+                if results["skipped"]:
+                    st.info("Existing transactions were skipped.")
+
+        except (ValueError, UnicodeError) as error:
+            st.error(f"CSV validation error: {error}")
+
 
 
 elif menu == "Reports":

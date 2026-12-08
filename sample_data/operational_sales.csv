@@ -1,0 +1,4 @@
+sale_reference,sale_datetime,sku,quantity,unit_price
+SALE-002,2026-12-07 10:00:00,NB001,2,
+SALE-002,2026-12-07 10:00:00,PEN001,3,
+SALE-003,2026-12-07 11:00:00,NB001,1,
